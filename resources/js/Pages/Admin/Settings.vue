@@ -732,10 +732,10 @@ function saveCashbackDisplayRate() {
                         <div class="min-w-0">
                             <h2 class="font-bold text-[var(--color-ink)] mb-1">📢 Mời khách sang dealngon</h2>
                             <p class="text-sm text-[var(--color-muted)] leading-relaxed">
-                                <b>Bật</b> (đang dùng khi tietkiemvi xây dựng lại): khách đã đăng nhập thấy hộp thông báo
-                                "hoàn tiền đã chuyển sang dealngon" (một lần mỗi phiên); trang chủ thôi hứa hoàn tiền ở đây —
-                                không tiền dự kiến, không mời đăng nhập/đăng ký để được hoàn — mà mời sang dealngon.
-                                Khách vãng lai vẫn dán link lấy link bình thường, không bắt đăng nhập.
+                                <b>Bật</b> (đang dùng khi tietkiemvi xây dựng lại): khách đã đăng nhập bị hộp thông báo
+                                "hoàn tiền đã chuyển sang dealngon" che mọi trang, không đóng được — chỉ có nút sang dealngon;
+                                trang chủ thôi hứa hoàn tiền ở đây — không tiền dự kiến, không mời đăng nhập/đăng ký để được hoàn.
+                                Khách vãng lai không thấy gì về dealngon, vẫn dán link lấy link bình thường.
                                 <b>Tắt</b>: trang chủ hoàn tiền như trước (tiền dự kiến, bảng vàng, hạng...).
                                 Chỉ đổi giao diện — tỉ lệ hoàn và việc ghi tiền cho đơn không đổi.
                             </p>

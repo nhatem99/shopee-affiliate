@@ -10,8 +10,9 @@ use App\Models\Setting;
  * chuyển sang đó (tài khoản, ví, lịch sử).
  *
  * Bật: trang khách thôi hứa hoàn tiền ở tietkiemvi (không tiền dự kiến, không mời đăng nhập/đăng
- * ký để được hoàn) mà mời sang dealngon; khách đã đăng nhập thấy hộp thông báo một lần mỗi phiên
- * (DealngonNotice.vue). Khách vãng lai vẫn dán link lấy link bình thường, không bắt đăng nhập.
+ * ký để được hoàn). Khách đã đăng nhập (khách cũ) bị hộp thông báo BẮT BUỘC che mọi trang, chỉ có
+ * nút sang dealngon (DealngonNotice.vue). Khách vãng lai không thấy gì về dealngon — vẫn dán link
+ * lấy link bình thường, không bắt đăng nhập.
  * Chỉ đổi GIAO DIỆN — tỉ lệ hoàn và việc ghi tiền cho đơn (CashbackService::sync) giữ nguyên.
  */
 class DealngonInvite

@@ -424,9 +424,10 @@ onUnmounted(() => {
                     </ol>
                 </div>
 
-                <!-- Mời sang dealngon: tietkiemvi đang xây dựng lại, hoàn tiền đã chuyển sang đó. -->
+                <!-- Mời sang dealngon: tietkiemvi đang xây dựng lại, hoàn tiền đã chuyển sang đó. Chỉ
+                     khách cũ (đã đăng nhập) — khách vãng lai dùng trang như bình thường. -->
                 <a
-                    v-if="dealngonUrl"
+                    v-if="dealngonUrl && auth.isLoggedIn"
                     :href="dealngonUrl"
                     class="mt-3 flex items-center gap-3 rounded-2xl border-2 border-[var(--color-brand-green)]/40 bg-[var(--color-green-soft)] px-4 py-3 no-underline"
                 >
@@ -569,7 +570,7 @@ onUnmounted(() => {
                             </p>
                         </div>
 
-                        <p v-if="dealngonUrl" class="mt-3 text-center text-xs text-[var(--color-muted)] leading-relaxed">
+                        <p v-if="dealngonUrl && auth.isLoggedIn" class="mt-3 text-center text-xs text-[var(--color-muted)] leading-relaxed">
                             Muốn được hoàn tiền cho đơn này? Dán link ở
                             <a :href="dealngonUrl" class="font-bold text-[var(--color-brand-green)] underline underline-offset-2">{{ dealngonHost }}</a>
                             rồi mua qua link bên đó.
