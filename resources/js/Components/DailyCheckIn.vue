@@ -26,7 +26,7 @@ const props = defineProps({
 
 const toast = useToast()
 const auth = useAuthStore()
-const { joinHref, customerAuthEnabled } = useCashback()
+const { joinHref } = useCashback()
 const { celebrate } = useFestive()
 
 const claiming = ref(false)
@@ -68,11 +68,8 @@ const nextMilestone = computed(() => {
 })
 
 const buttonLabel = computed(() => {
-    // Chữ phải bám theo ĐÍCH ĐẾN: joinHref là /register khi đăng ký đang bật và chỉ lùi về
-    // /login khi admin tắt đăng ký. Ghi cứng "Đăng nhập" là hứa một trang rồi mở ra trang khác.
-    if (!auth.isLoggedIn) {
-        return customerAuthEnabled.value ? 'Đăng ký để điểm danh nhận quà' : 'Đăng nhập để điểm danh'
-    }
+    // Khách vãng lai chỉ thấy thẻ khi đăng ký đang bật — joinHref là /register.
+    if (!auth.isLoggedIn) return 'Đăng ký để điểm danh nhận quà'
 
     if (claimed.value) return 'Hôm nay đã điểm danh · ' + money(claimed.value.amount)
     if (!props.state.can_claim) return 'Điểm danh đang tạm dừng'
@@ -121,7 +118,9 @@ watch(() => props.state.today, () => { reveal.value = null })
 </script>
 
 <template>
-    <section class="rounded-3xl bg-[var(--color-surface)] border border-[var(--color-line)] p-5 md:p-6 shadow-[0_2px_12px_rgba(0,0,0,.04)]">
+    <!-- Khách vãng lai chỉ có nút đi đăng ký; đăng nhập khách đang tắt (joinHref null) thì cả thẻ
+         thành lời mời không dẫn tới đâu — ẩn hẳn. -->
+    <section v-if="auth.isLoggedIn || joinHref" class="rounded-3xl bg-[var(--color-surface)] border border-[var(--color-line)] p-5 md:p-6 shadow-[0_2px_12px_rgba(0,0,0,.04)]">
         <div class="flex items-start justify-between gap-3 mb-3">
             <div class="min-w-0">
                 <h2 class="text-base md:text-lg font-extrabold text-[var(--color-ink)] uppercase tracking-wide">

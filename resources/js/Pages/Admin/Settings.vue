@@ -579,7 +579,8 @@ function saveCashbackDisplayRate() {
                             <p class="text-sm text-[var(--color-muted)] leading-relaxed">
                                 Khi tắt, nút "Đăng nhập" và "Đăng ký" sẽ không hiện trên trang cho khách nữa, và khách gõ thẳng
                                 link <span class="font-mono text-xs">/login</span>, <span class="font-mono text-xs">/register</span>
-                                cũng sẽ được chuyển về trang chủ. Bật lại bất cứ lúc nào khi cần.
+                                cũng sẽ được chuyển về trang chủ. Khách đang đăng nhập sẵn vẫn giữ phiên; admin vẫn vào bằng
+                                <span class="font-mono text-xs">/admin/login</span>. Bật lại bất cứ lúc nào khi cần.
                             </p>
                         </div>
 

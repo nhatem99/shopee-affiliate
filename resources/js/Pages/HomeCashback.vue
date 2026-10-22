@@ -33,12 +33,13 @@ const props = defineProps({
 const toast = useToast()
 const { celebrate } = useFestive()
 const auth = useAuthStore()
-const { cashbackRate, cashbackOn: cashbackProgramOn, minWithdrawal, joinHref, joinLabel, vnd: money, dealngonUrl, dealngonHost } = useCashback()
+const { cashbackRate, cashbackOn: cashbackProgramOn, minWithdrawal, joinHref, joinLabel, vnd: money, dealngonUrl, dealngonHost, customerAuthEnabled } = useCashback()
 
 // Hoàn tiền có được HỨA trên trang này không. Đang mời sang dealngon (DealngonInvite) thì không:
 // hoàn tiền đã chuyển sang đó, trang này chỉ còn là chỗ dán link lấy link mua — không tiền dự kiến,
 // không mời đăng nhập/đăng ký để được hoàn, không bảng vàng/hạng. Tắt công tắc là về như cũ.
-const cashbackOn = computed(() => cashbackProgramOn.value && !dealngonUrl.value)
+// Admin tắt đăng nhập khách cũng vậy với khách vãng lai: họ không có cách nào để được hoàn.
+const cashbackOn = computed(() => cashbackProgramOn.value && !dealngonUrl.value && (auth.isLoggedIn || customerAuthEnabled.value))
 
 const linkUrl = ref('')
 const linkUrlInput = ref(null)

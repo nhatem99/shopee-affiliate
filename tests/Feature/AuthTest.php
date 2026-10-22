@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -171,5 +172,55 @@ class AuthTest extends TestCase
     public function test_guest_cannot_access_logout(): void
     {
         $this->post('/logout')->assertRedirect('/login');
+    }
+
+    // ── Admin tắt đăng nhập / đăng ký cho khách ─────────────────────────────
+
+    public function test_disabling_customer_auth_blocks_customer_login_and_register(): void
+    {
+        Setting::set('customer_auth_enabled', '0');
+        $user = $this->createUser(['password' => 'password123']);
+
+        $this->get('/login')->assertRedirect(route('home'));
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password123',
+        ])->assertRedirect(route('home'));
+        $this->assertGuest();
+
+        $this->get('/register')->assertRedirect(route('home'));
+        $this->post('/register', [
+            'name' => 'Khach Moi',
+            'email' => 'khachmoi@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertRedirect(route('home'));
+        $this->assertDatabaseMissing('users', ['email' => 'khachmoi@example.com']);
+
+        $this->get('/auth/google/redirect')->assertRedirect(route('home'));
+
+        $this->get('/')->assertInertia(fn ($page) => $page->where('settings.customerAuthEnabled', false));
+    }
+
+    public function test_admin_can_still_login_when_customer_auth_is_disabled(): void
+    {
+        Setting::set('customer_auth_enabled', '0');
+        $admin = $this->createAdmin(['password' => 'password123']);
+
+        $this->get('/admin/login')->assertOk();
+        $this->post('/admin/login', [
+            'email' => $admin->email,
+            'password' => 'password123',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_logged_in_customer_keeps_session_when_customer_auth_is_disabled(): void
+    {
+        Setting::set('customer_auth_enabled', '0');
+        $user = $this->createUser();
+
+        $this->actingAs($user)->get('/history')->assertOk();
     }
 }

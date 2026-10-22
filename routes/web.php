@@ -51,18 +51,18 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 
 // Auth (guests only)
 Route::middleware('guest')->group(function () {
-    // /login là lối vào cho KHÁCH; tài khoản admin bị chặn ở đây và phải dùng /admin/login riêng.
-    // Khi bật "Chế độ bảo trì", /login cũng bị chặn như mọi trang khác của khách.
-    Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
-
     // /admin/login là lối vào riêng, duy nhất của admin — tách khỏi /login của khách để
-    // admin luôn tự vào được (kể cả khi bật "Chế độ bảo trì") và không lộ ra menu công khai.
+    // admin luôn tự vào được (kể cả khi bật "Chế độ bảo trì" hay tắt đăng nhập khách) và không
+    // lộ ra menu công khai.
     Route::get('/admin/login', [AdminLoginController::class, 'show'])->name('admin.login');
     Route::post('/admin/login', [AdminLoginController::class, 'store'])->middleware('throttle:login')->name('admin.login.store');
 
-    // Đăng ký là lối tạo tài khoản KHÁCH mới — cái này tắt được.
+    // Lối vào của KHÁCH — Admin → Cài đặt → "Đăng nhập / Đăng ký cho khách" tắt được cả nhóm
+    // (về trang chủ). /login chặn admin, admin dùng /admin/login nên tắt không tự khoá mình.
+    // Khi bật "Chế độ bảo trì", các trang này cũng bị chặn như mọi trang khác của khách.
     Route::middleware('customer.auth.enabled')->group(function () {
+        Route::get('/login', [LoginController::class, 'show'])->name('login');
+        Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
         Route::get('/register', [RegisterController::class, 'show'])->name('register');
         Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:register');
         Route::get('/auth/google/redirect', [GoogleController::class, 'redirect'])->name('google.redirect');

@@ -185,8 +185,9 @@ const inTopList = computed(() => entries.value.some(e => e.is_me))
                     <p class="text-sm text-[var(--color-muted)] mt-1">Dán link, đăng nhập rồi bấm mua — đơn hoàn thành là bạn có tên ở đây.</p>
                 </div>
 
-                <!-- Chân khối: hạng của người xem / lời mời tham gia -->
-                <div class="border-t border-[var(--color-line)] px-4 md:px-6 py-4 bg-[var(--color-surface)]">
+                <!-- Chân khối: hạng của người xem / lời mời tham gia (khách vãng lai mà đăng nhập
+                     đang tắt thì không có gì để mời — bỏ cả chân khối). -->
+                <div v-if="auth.isLoggedIn || joinHref" class="border-t border-[var(--color-line)] px-4 md:px-6 py-4 bg-[var(--color-surface)]">
                     <!-- Đã đăng nhập và có tiền hoàn tháng này -->
                     <div v-if="auth.isLoggedIn && me" class="flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">

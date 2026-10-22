@@ -55,8 +55,9 @@ const { celebrate } = useFestive()
 
 // Nhắc hoàn tiền cho khách VÃNG LAI. Chỉ hiện khi chương trình đang bật và khách chưa đăng nhập:
 // đúng lúc đó, mỗi cú bấm mua là một đơn vĩnh viễn không quy về ai được (ShortLinkController chỉ
-// gắn sub_id khi có user), và không có đường bù lại sau.
-const showGuestCashbackNudge = computed(() => cashbackOn.value && !auth.isLoggedIn)
+// gắn sub_id khi có user), và không có đường bù lại sau. Admin tắt đăng nhập khách (joinHref null)
+// thì không có chỗ nào để mời — về lời chào lấy mã như thường.
+const showGuestCashbackNudge = computed(() => cashbackOn.value && !auth.isLoggedIn && !!joinHref.value)
 
 /**
  * Khách ĐÃ đăng nhập có được nói "đơn này sẽ được ghi nhận" hay không.

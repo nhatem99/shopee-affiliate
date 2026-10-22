@@ -102,7 +102,7 @@ const { joinHref, joinLabel, vnd } = useCashback()
                         <span class="flex-none text-[var(--color-accent)]">•</span>
                         <span>Phần thưởng hạng áp cho các đơn được ghi hoàn tiền <b class="text-[var(--color-ink)]">kể từ lúc bạn đang ở hạng đó</b> — lên hạng không tính ngược lại các khoản đã vào ví.</span>
                     </li>
-                    <li class="flex gap-2">
+                    <li v-if="auth.isLoggedIn || joinHref" class="flex gap-2">
                         <span class="flex-none text-[var(--color-accent)]">•</span>
                         <span v-if="auth.isLoggedIn">
                             Theo dõi tiến độ nâng hạng trong mục

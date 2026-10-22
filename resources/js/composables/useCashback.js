@@ -34,16 +34,17 @@ export function useCashback() {
         }
     })
 
-    // Đăng ký có thể bị admin tắt (Setting 'customer_auth_enabled'). Khi tắt, /register trả 404
-    // qua middleware customer.auth.enabled — nên mọi CTA phải tự đổi đích sang /login thay vì
-    // đẩy khách vào trang chết.
+    // Đăng nhập/đăng ký của khách có thể bị admin tắt (Setting 'customer_auth_enabled'). Khi tắt,
+    // /login và /register đều đá về trang chủ (middleware customer.auth.enabled) — không còn đích
+    // nào để mời, nên joinHref = null và mọi CTA mời đăng nhập/đăng ký phải bọc `v-if="joinHref"`.
     const customerAuthEnabled = computed(() => page.props.settings?.customerAuthEnabled ?? true)
-    const joinHref = computed(() => (customerAuthEnabled.value ? '/register' : '/login'))
-    const joinLabel = computed(() => (customerAuthEnabled.value ? 'Đăng ký nhận hoàn tiền' : 'Đăng nhập để được hoàn tiền'))
+    const joinHref = computed(() => (customerAuthEnabled.value ? '/register' : null))
+    const joinLabel = computed(() => (customerAuthEnabled.value ? 'Đăng ký nhận hoàn tiền' : null))
 
     // Khách vãng lai bấm mua = đơn đó vĩnh viễn không quy về ai được (ShortLinkController chỉ gắn
     // sub_id khi có user đăng nhập). Đây là điều kiện đáng nói nhất với khách, nên tách riêng.
-    const missingOut = computed(() => cashbackOn.value && !auth.isLoggedIn && !dealngonUrl.value)
+    // Đăng nhập đang tắt thì khách không làm gì được để khỏi lỡ — nhắc chỉ là hứa suông.
+    const missingOut = computed(() => cashbackOn.value && !auth.isLoggedIn && !dealngonUrl.value && customerAuthEnabled.value)
 
     function vnd(n) {
         return '₫' + Number(n || 0).toLocaleString('vi-VN')

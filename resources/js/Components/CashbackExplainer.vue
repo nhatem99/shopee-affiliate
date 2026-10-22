@@ -127,16 +127,17 @@ const { cashbackRate, minWithdrawal, joinHref, joinLabel, vnd, voucherTool } = u
 
             <div class="text-center" :class="compact ? 'mt-6' : ''">
                 <Link
-                    v-if="!auth.isLoggedIn"
-                    :href="joinHref"
-                    class="btn-fire inline-block px-8 py-4 rounded-2xl no-underline"
-                >{{ joinLabel }}</Link>
-                <Link
-                    v-else
+                    v-if="auth.isLoggedIn"
                     href="/profile"
                     class="btn-fire inline-block px-8 py-4 rounded-2xl no-underline"
                 >Xem ví của tôi →</Link>
-                <p v-if="!auth.isLoggedIn" class="text-xs text-[var(--color-muted)] mt-3">
+                <!-- joinHref null = admin đang tắt đăng nhập khách: không còn chỗ nào để mời. -->
+                <Link
+                    v-else-if="joinHref"
+                    :href="joinHref"
+                    class="btn-fire inline-block px-8 py-4 rounded-2xl no-underline"
+                >{{ joinLabel }}</Link>
+                <p v-if="!auth.isLoggedIn && joinHref" class="text-xs text-[var(--color-muted)] mt-3">
                     Miễn phí. Đăng nhập xong quay lại dán link như bình thường.
                 </p>
 
