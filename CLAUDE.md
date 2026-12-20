@@ -169,31 +169,28 @@ Quy tắc khi viết code:
 - Đơn Shopee của trang này chỉ trang này xử lý (`CashbackService::sync` đọc `shopee_orders` riêng, ghi
   `commissions` chung). Đơn click trước lúc chuyển tra sub_id cũ trong `legacy_sub_ids`.
 
-### Các bước chuyển (một lần)
+### Chạy chung VPS với dealngon (từ 12/2026)
 
-Phần chạy trên VPS này đã gói trong workflow **Shared DB (dealngon)** (`.github/workflows/shared-db.yml`, chạy tay,
-bước `key` → `tunnel` → `preview` → `cutover`; mật khẩu MySQL ở secret `SHARED_DB_PASSWORD`). Phần bên VPS
-dealngon (user MySQL, user `dbtunnel`) phải làm tay — khoá deploy bên đó chỉ chạy `update.sh`.
+VPS cũ (`103.74.100.15`) đã ngừng; tietkiemvi chạy trên VPS dealngon `103.69.97.154`, cạnh `/var/www/zalobot`:
 
-1. **VPS dealngon** (`103.69.97.154`): tạo user MySQL riêng cho tietkiemvi chỉ có `SELECT, INSERT, UPDATE,
-   DELETE` trên DB của dealngon. Không mở 3306 ra ngoài: từ VPS tietkiemvi mở đường hầm SSH bằng khoá riêng
-   (`authorized_keys` bên dealngon: `restrict,port-forwarding,permitopen="127.0.0.1:3306"`), ví dụ
-   `ssh -N -L 127.0.0.1:3307:127.0.0.1:3306 …` chạy bằng systemd/autossh.
-2. Backup cả hai DB (mysqldump). Sau bước 6 không quay lại được bằng cách tắt công tắc — id ở DB riêng đã đổi.
-3. Deploy nhánh này lên tietkiemvi; thêm `SHARED_DB_*` vào `.env` (vẫn `SHARED_DB=false`),
-   `php artisan config:cache`, rồi `php artisan shared-db:check` phải xanh.
-4. Bật bảo trì tietkiemvi (Admin → Cài đặt).
-5. Xuất khách lần cuối (`tools/export-customers.php` của repo dealngon, chạy ở đây) → dealngon Admin → Nhập khách.
-   Khách đã được nhập sang dealngon từ 10/2026 (đang dùng tài khoản bên đó): lần này chỉ thêm phần phát sinh
-   sau đó, nhập lại không nhân đôi (`import_mappings`).
-6. `php artisan shared-db:cutover` (xem trước) → xử lý các mục chặn → `php artisan shared-db:cutover --apply`.
-   Khoản tiền đã nhập mà hai bên lệch nhau: chỉ bên này sửa sau lần nhập → chép sang; chỉ dealngon sửa → giữ bản
-   dealngon; cả hai cùng sửa → chặn, sửa tay.
-7. `.env`: `SHARED_DB=true` → `php artisan config:cache` → `php artisan queue:restart`.
-8. Nếu bước 6 báo đơn được cập nhật ở dealngon sau lần nhập: nhập báo cáo Shopee mới nhất của tài khoản trang
-   này ở `/admin/shopee-orders` trước. Rồi `php artisan cashback:sync` (hoa hồng theo đơn Shopee vào ví chung).
-9. Đăng nhập admin bằng tài khoản admin **của dealngon** (admin cũ ở đây không được chuyển), kiểm tra,
-   cân nhắc tắt "Mời khách sang dealngon" và bật lại đăng nhập khách (đang tắt từ 22/10/2026), rồi tắt bảo trì. Từ đây không dùng Nhập khách cho trang này nữa.
+| | |
+|---|---|
+| App | `/var/www/tietkiemvi.com`, nginx `sites-available/tietkiemvi.com`, PHP-FPM 8.4 dùng chung |
+| DB riêng | MySQL `tietkiemvi`, tài khoản `tietkiemvi` |
+| DB chung | DB của dealngon, tài khoản `tietkiemvi_chung` (chỉ `SELECT, INSERT, UPDATE, DELETE`) |
+| Nền | supervisor `tietkiemvi-queue`, cron `/etc/cron.d/tietkiemvi` (`schedule:run` bằng www-data) |
+| Deploy | merge vào `main` → CI xanh → `deploy.yml` SSH bằng khoá bị ép chạy `/root/update-tietkiemvi.sh` (bản gốc ở `deploy/vps/`) |
+
+Cài lần đầu: chép `deploy/vps/setup-tietkiemvi.sh` lên VPS rồi `bash /root/setup-tietkiemvi.sh` (root). Script hỏi
+thêm deploy key đọc repo, tạo DB + tài khoản MySQL, ghi `.env` (`SHARED_DB=true`), migrate, chạy
+`shared-db:cutover` chế độ **trang mới** (DB riêng chưa có khách: lấy lại đơn Shopee của tài khoản này từ
+bản Nhập khách ở DB chung, dựng `legacy_sub_ids`, không cần bảo trì), nginx + certbot, queue, cron, và in
+khoá riêng để đặt vào secret `VPS_SSH_KEY` (`VPS_HOST=103.69.97.154`, `VPS_USER=root`). Sau đó, ở Admin:
+nhập lại Cấu hình API + Cài đặt (dữ liệu trên máy cũ mất), nhập báo cáo Shopee mới nhất, `cashback:sync`.
+
+Trang đang chạy có khách ở DB riêng (không phải trang mới) thì `shared-db:cutover` đổi id khách theo
+`import_mappings`, khớp tiền (chỉ bên này sửa sau lần nhập → chép sang; chỉ dealngon sửa → giữ bản dealngon;
+cả hai cùng sửa → chặn), và đòi bảo trì.
 
 ---
 

@@ -1,71 +1,55 @@
 name: Deploy
 
-on:
-  push:
-    branches: [main]
+# Tự deploy tietkiemvi.com mỗi khi CI trên main xanh — không deploy khi test đỏ. Bấm tay được ở
+# tab Actions (workflow_dispatch) để deploy lại bản main hiện tại.
+#
+# tietkiemvi chạy chung VPS với dealngon (103.69.97.154, app ở /var/www/tietkiemvi.com — cài bằng
+# deploy/vps/setup-tietkiemvi.sh). Khoá SSH trong secret VPS_SSH_KEY bị ép chạy đúng một lệnh trong
+# authorized_keys:
+#   command="bash /root/update-tietkiemvi.sh < /dev/null",no-pty,no-port-forwarding,... ssh-ed25519 ...
+# nên `script` bên dưới chỉ là nhãn — sshd bỏ qua nó và chạy update-tietkiemvi.sh (deploy/vps/).
+# Lộ secret thì kẻ có khoá cũng chỉ deploy lại được main, không có shell trên máy chạy cả dealngon.
+# Vì vậy không còn deploy nhánh khác hay workflow chạy lệnh tuỳ ý trên VPS.
 
-  # Deploy tay MỘT NHÁNH KHÁC lên thẳng production — để bấm thử giao diện thật trước khi
-  # merge. Đây là site đang phục vụ khách: mọi người vào tietkiemvi.com sẽ thấy ngay code
-  # của nhánh đó. Quay lại bản ổn định = chạy lại workflow này với ref = main.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      ref:
-        description: 'Nhánh muốn deploy lên production (để main nếu muốn quay về bản ổn định)'
-        required: true
-        default: main
+
+# Hai lần merge sát nhau thì xếp hàng chạy lần lượt, không huỷ lần đang deploy dở.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
     name: Deploy to VPS
     runs-on: ubuntu-latest
+    # workflow_run cũng bắn khi CI chạy cho PR và khi CI đỏ — chỉ deploy lượt push vào main có CI xanh.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
 
     steps:
-      - name: SSH and deploy
+      - name: Chạy update-tietkiemvi.sh trên VPS
         uses: appleboy/ssh-action@v1.2.0
-        env:
-          # Input đi qua biến môi trường rồi mới dùng có nháy kép trong script —
-          # không nội suy thẳng ${{ }} vào shell. Push vào main thì inputs rỗng.
-          DEPLOY_REF: ${{ inputs.ref || 'main' }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          envs: DEPLOY_REF
-          script: |
-            set -e
-            cd /var/www/tietkiemvi.com
+          command_timeout: 20m
+          script: bash /root/update-tietkiemvi.sh
 
-            echo "Deploying ref: $DEPLOY_REF"
-            # Refspec tường minh để deploy được cả nhánh không nằm trong refspec mặc định
-            # (repo deploy có thể là clone --single-branch chỉ theo dõi main).
-            git fetch origin "+refs/heads/$DEPLOY_REF:refs/remotes/origin/$DEPLOY_REF"
-            git reset --hard "origin/$DEPLOY_REF"
-
-            # ffmpeg (có drawtext) + font có dấu tiếng Việt để dựng Reel ở /admin/fb-videos
-            # (FacebookVideoEditor). Chỉ cài lần đầu; cài lỗi cũng không chặn deploy — trang admin báo thiếu.
-            if ! command -v ffmpeg >/dev/null || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ]; then
-              (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg fonts-dejavu-core) \
-                || echo "Cài ffmpeg lỗi — /admin/fb-videos chưa dựng được video"
-            fi
-
-            composer install --no-dev --optimize-autoloader --no-interaction
-
-            npm ci
-            npm run build
-
-            php8.4 artisan migrate --force
-            php8.4 artisan db:seed --class=ApiConfigSeeder --force
-            php8.4 artisan optimize:clear
-            php8.4 artisan optimize
-
-            # File dữ liệu IP cho GeoBlock (storage/, ngoài git). Đã có bản tháng này thì thoát
-            # ngay; tải lỗi cũng không chặn deploy — GeoBlock dùng bản cũ, hoặc ip-api nếu chưa có.
-            php8.4 artisan geoip:update || echo "geoip:update lỗi, GeoBlock tạm dùng bản cũ/ip-api"
-
-            chown -R www-data:www-data /var/www/tietkiemvi.com
-            chmod -R 775 storage bootstrap/cache
-
-            systemctl restart php8.4-fpm
-            php8.4 artisan queue:restart
-
-            echo "Deploy complete: $(git rev-parse --short HEAD)"
+      # /up nằm ngoài nhóm web (không qua GeoBlock) — 200 là app chạy được.
+      - name: Kiểm tra trang còn sống
+        run: |
+          for i in 1 2 3 4 5; do
+            up=$(curl -s -o /dev/null -w '%{http_code}' https://tietkiemvi.com/up || true)
+            echo "Lần $i: /up HTTP $up"
+            [ "$up" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "tietkiemvi.com/up phải trả 200"
+          exit 1
