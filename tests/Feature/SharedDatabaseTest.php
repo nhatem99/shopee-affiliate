@@ -462,6 +462,40 @@ class SharedDatabaseTest extends TestCase
         $this->assertNotNull($this->cutoverFlag());
     }
 
+    /**
+     * Máy cũ mất, trang dựng lại trên máy mới với DB riêng trống và SHARED_DB bật ngay từ đầu:
+     * không có id nào để đổi, đơn của tài khoản này lấy lại từ bản Nhập khách ở DB chung.
+     */
+    public function test_fresh_site_takes_back_its_orders_without_maintenance(): void
+    {
+        $this->sharedDatabase();
+        $at = now()->subMonth();
+        $user = fn (int $id, string $sub) => $this->shared()->table('users')->insert(['id' => $id, 'name' => "K{$id}", 'email' => "k{$id}@example.com", 'password' => 'x', 'role' => 'user', 'sub_id' => $sub, 'created_at' => $at, 'updated_at' => $at]);
+        $user(7, 'subdealngo');   // khách web cũ bị gộp vào tài khoản dealngon sẵn có
+        $user(8, 'subkeptsam');   // khách web cũ giữ nguyên sub_id
+        $line = ['item_id' => '1', 'model_id' => '', 'status' => 'completed', 'net_commission' => 10000, 'created_at' => $at, 'updated_at' => $at];
+        $this->shared()->table('shopee_orders')->insert([
+            ['id' => 50, 'order_id' => 'DON50', 'user_id' => 7, 'user_sub_id' => 'subcuwebcu'] + $line,
+            ['id' => 51, 'order_id' => 'DON51', 'user_id' => 8, 'user_sub_id' => 'subkeptsam'] + $line,
+            ['id' => 60, 'order_id' => 'DON60', 'user_id' => 7, 'user_sub_id' => 'subdealngo'] + $line, // đơn của chính dealngon
+        ]);
+        foreach ([['users', 3, 7], ['users', 4, 8], ['shopee_orders', 12, 50], ['shopee_orders', 13, 51]] as [$table, $old, $new]) {
+            $this->shared()->table('import_mappings')->insert(['source' => 'legacy', 'table_name' => $table, 'old_id' => (string) $old, 'new_id' => (string) $new, 'created_at' => $at, 'updated_at' => $at]);
+        }
+
+        $this->get('/')->assertStatus(503);
+
+        $this->artisan('shared-db:cutover', ['--apply' => true])
+            ->expectsOutputToContain('lấy lại 2 dòng đơn')
+            ->assertSuccessful();
+
+        $this->assertSame(['DON50', 'DON51'], $this->local()->table('shopee_orders')->orderBy('order_id')->pluck('order_id')->all());
+        $this->assertSame(7, (int) $this->local()->table('shopee_orders')->where('order_id', 'DON50')->value('user_id'));
+        $this->assertSame([60], $this->shared()->table('shopee_orders')->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame(7, (int) $this->local()->table('legacy_sub_ids')->where('sub_id', 'subcuwebcu')->value('user_id'));
+        $this->assertNotNull($this->cutoverFlag());
+    }
+
     public function test_cash_sync_command_refuses_before_cutover(): void
     {
         $this->sharedDatabase();

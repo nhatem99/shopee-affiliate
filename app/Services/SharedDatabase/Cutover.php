@@ -71,6 +71,10 @@ class Cutover
 
         $plan = [
             'done_at' => null,
+            // DB riêng chưa có khách nào: trang dựng lại từ đầu trên máy mới (máy cũ mất dữ liệu).
+            'fresh' => $this->local->table('users')->doesntExist(),
+            'restore_orders' => [],
+            'restore_sub_id_conflicts' => 0,
             'user_map' => [],
             'legacy_sub_ids' => [],
             'admins' => 0,
@@ -94,7 +98,12 @@ class Cutover
         $this->planUsers($plan);
         $this->planReferences($plan);
         $this->planMoney($plan);
-        $this->planOrders($plan);
+
+        if ($plan['fresh']) {
+            $this->planRestore($plan);
+        } else {
+            $this->planOrders($plan);
+        }
 
         return $plan;
     }
@@ -160,10 +169,34 @@ class Cutover
             }
         });
 
+        // Trang mới: chép đơn về đây TRƯỚC rồi mới gỡ ở DB chung — lỗi giữa chừng thì chạy lại
+        // vẫn còn một bản (dòng đã chép bị bỏ qua, sub_id cũ dựng lại từ chính các dòng ở đây).
+        if ($plan['restore_orders'] !== []) {
+            $this->local->transaction(function () use ($plan) {
+                $existing = $this->orderLines($this->local->table('shopee_orders')->get(['order_id', 'item_id', 'model_id']));
+
+                foreach (array_chunk($plan['restore_orders'], self::CHUNK) as $chunk) {
+                    $rows = array_values(array_filter($chunk, fn (array $row) => ! isset($existing[$this->orderLine((object) $row)])));
+
+                    if ($rows !== []) {
+                        $this->local->table('shopee_orders')->insert($rows);
+                    }
+                }
+            });
+
+            foreach (array_chunk(array_keys($plan['restore_orders']), self::CHUNK) as $chunk) {
+                $this->shared->table('shopee_orders')->whereIn('id', $chunk)->delete();
+            }
+        }
+
         $this->local->transaction(function () use ($plan) {
-            foreach (SiteDatabase::USER_REFERENCES as $table => $columns) {
-                foreach ($columns as $column => $onDelete) {
-                    $this->remap($table, $column, $onDelete, $plan['user_map']);
+            // Trang mới: không có id cũ nào ở đây — đơn vừa lấy về đã mang id DB chung, đổi nữa
+            // là xoá mất chủ của chúng.
+            if (! $plan['fresh']) {
+                foreach (SiteDatabase::USER_REFERENCES as $table => $columns) {
+                    foreach ($columns as $column => $onDelete) {
+                        $this->remap($table, $column, $onDelete, $plan['user_map']);
+                    }
                 }
             }
 
@@ -398,6 +431,74 @@ class Cutover
                 }
             }
         }
+    }
+
+    /**
+     * Trang dựng lại từ đầu: đơn Shopee của tài khoản affiliate trang này chỉ còn ở bản Nhập khách
+     * đã chép sang DB chung (user_id đã là id DB chung). Lấy về đây — từ giờ chỉ trang này xử lý
+     * chúng, như planOrders() — và dựng sub_id cũ từ chính các đơn đó: khách bị gộp vào tài khoản
+     * dealngon sẵn có mang sub_id khác, link cũ của họ vẫn ra đơn mang sub_id cũ.
+     *
+     * @param  array<string, mixed>  $plan
+     */
+    private function planRestore(array &$plan): void
+    {
+        $columns = array_flip($this->local->getSchemaBuilder()->getColumnListing('shopee_orders'));
+        $orders = $this->local->table('shopee_orders')->get()->all();
+
+        foreach (array_chunk(array_column($this->mappings('shopee_orders'), 'new'), self::CHUNK) as $chunk) {
+            foreach ($this->shared->table('shopee_orders')->whereIn('id', $chunk)->get() as $order) {
+                $row = array_intersect_key((array) $order, $columns);
+                unset($row['id']);
+                $plan['restore_orders'][(int) $order->id] = $row;
+                $orders[] = $order;
+            }
+        }
+
+        $conflicts = [];
+
+        foreach ($orders as $order) {
+            $subId = (string) ($order->user_sub_id ?? '');
+
+            if ($subId === '' || $order->user_id === null) {
+                continue;
+            }
+
+            $known = $plan['legacy_sub_ids'][$subId] ?? null;
+
+            if ($known === null) {
+                $plan['legacy_sub_ids'][$subId] = (int) $order->user_id;
+            } elseif ($known !== (int) $order->user_id) {
+                $conflicts[$subId] = true;
+            }
+        }
+
+        // Một sub_id ra hai người: không đoán, đơn mới mang mã đó để admin gán tay.
+        foreach (array_keys($conflicts) as $subId) {
+            unset($plan['legacy_sub_ids'][$subId]);
+        }
+
+        $plan['restore_sub_id_conflicts'] = count($conflicts);
+    }
+
+    /**
+     * @param  iterable<object>  $orders
+     * @return array<string, int>
+     */
+    private function orderLines(iterable $orders): array
+    {
+        $lines = [];
+
+        foreach ($orders as $order) {
+            $lines[$this->orderLine($order)] = 1;
+        }
+
+        return $lines;
+    }
+
+    private function orderLine(object $order): string
+    {
+        return ($order->order_id ?? '').'|'.($order->item_id ?? '').'|'.($order->model_id ?? '');
     }
 
     /**

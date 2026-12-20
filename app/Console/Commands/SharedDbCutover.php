@@ -72,7 +72,9 @@ class SharedDbCutover extends Command
             return self::SUCCESS;
         }
 
-        if (! Setting::getBool('maintenance_mode', false) && ! app()->isDownForMaintenance() && ! $force) {
+        // Trang mới không có khách nào ở đây để đổi id, và web còn 503 tới khi chuyển xong
+        // (EnsureSharedDatabaseReady) — không cần bảo trì.
+        if (! $plan['fresh'] && ! Setting::getBool('maintenance_mode', false) && ! app()->isDownForMaintenance() && ! $force) {
             $this->error('Web chưa bảo trì: khách đang dùng thì dữ liệu ghi sau lúc chuyển vẫn mang id cũ. Bật bảo trì (Admin → Cài đặt) rồi chạy lại.');
 
             return self::FAILURE;
@@ -82,6 +84,14 @@ class SharedDbCutover extends Command
 
         $this->newLine();
         $this->info('Đã chuyển. Tiếp theo:');
+
+        if ($plan['fresh']) {
+            $this->line('  1. Admin → Cấu hình API / Cài đặt: nhập lại tài khoản affiliate + tỉ lệ hoàn tiền của trang này');
+            $this->line('  2. Nhập báo cáo Shopee mới nhất của tài khoản này ở /admin/shopee-orders, rồi php artisan cashback:sync');
+
+            return self::SUCCESS;
+        }
+
         $this->line('  1. .env: SHARED_DB=true, rồi php artisan config:cache && php artisan queue:restart');
         $this->line('  2. php artisan cashback:sync   (tính lại hoa hồng theo đơn Shopee của trang này vào ví chung)');
         $this->line('  3. Đăng nhập admin bằng tài khoản admin của dealngon, kiểm tra rồi tắt bảo trì.');
@@ -141,6 +151,18 @@ class SharedDbCutover extends Command
         }
 
         $this->info('Đơn Shopee của tài khoản affiliate trang này');
+
+        if ($plan['fresh']) {
+            $this->line(sprintf('  trang mới (DB riêng chưa có khách): lấy lại %d dòng đơn từ bản Nhập khách ở DB chung, gỡ bản đó (từ giờ chỉ trang này xử lý)', count($plan['restore_orders'])));
+            $this->line(sprintf('  dựng %d sub_id cũ từ các đơn đó', count($plan['legacy_sub_ids'])));
+
+            if ($plan['restore_sub_id_conflicts'] > 0) {
+                $this->warn(sprintf('  ! %d sub_id cũ ra hai khách khác nhau — bỏ qua, đơn mới mang mã đó phải gán tay', $plan['restore_sub_id_conflicts']));
+            }
+
+            return;
+        }
+
         $this->line(sprintf('  gỡ %d dòng bản sao ở DB chung (từ giờ chỉ trang này xử lý)', count($plan['detach_orders'])));
 
         if ($plan['orders_updated_in_shared'] > 0) {
