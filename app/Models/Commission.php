@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSharedDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class Commission extends Model
 {
-    use HasFactory;
+    use HasFactory, UsesSharedDatabase;
 
     /** Hoa hồng thật từ đơn hàng — loại mặc định. */
     public const TYPE_CASHBACK = 'cashback';
@@ -43,6 +44,11 @@ class Commission extends Model
 
     public function affiliateLink(): BelongsTo
     {
-        return $this->belongsTo(AffiliateLink::class);
+        // affiliate_link_id trỏ vào affiliate_links CÙNG DB với commissions — khoá ngoại nằm ở đó.
+        // Dùng chung DB với dealngon thì đó là affiliate_links của DB chung; tra ở DB riêng của
+        // trang (nơi AffiliateLink vẫn ở) là gắn nhầm sang link của người khác trùng id.
+        $related = (new AffiliateLink)->setConnection($this->getConnectionName());
+
+        return $this->newBelongsTo($related->newQuery(), $this, 'affiliate_link_id', $related->getKeyName(), 'affiliateLink');
     }
 }

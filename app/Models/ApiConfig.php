@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
 #[Fillable(['name', 'endpoint', 'app_id', 'app_secret', 'is_active', 'platform', 'meta'])]
 class ApiConfig extends Model
 {
+    use UsesSiteDatabase;
+
     protected function casts(): array
     {
         return [

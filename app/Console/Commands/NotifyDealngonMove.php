@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use App\Notifications\DealngonMoveNotification;
+use App\Support\SiteDatabase;
 use Illuminate\Console\Command;
 use Illuminate\Notifications\DatabaseNotification;
 
@@ -27,6 +28,14 @@ class NotifyDealngonMove extends Command
 
     public function handle(): int
     {
+        // Dùng chung DB thì bảng users là khách của CẢ HAI trang — lệnh này sẽ báo "chuyển sang
+        // dealngon" cho chính khách dealngon.
+        if (SiteDatabase::enabled()) {
+            $this->error('Đang dùng chung DB với dealngon (SHARED_DB=true): lệnh này sẽ gửi cho cả khách dealngon, không chạy.');
+
+            return self::FAILURE;
+        }
+
         if ($this->option('refresh')) {
             return $this->refresh();
         }

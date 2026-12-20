@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['facebook_group_id', 'facebook_profile_id', 'status', 'comment', 'post_url', 'post_key', 'author', 'error', 'claimed_at', 'finished_at'])]
 class FacebookEngageComment extends Model
 {
+    use UsesSiteDatabase;
+
     /** Đã giao cho bot, chưa báo kết quả. */
     public const CLAIMED = 'claimed';
 

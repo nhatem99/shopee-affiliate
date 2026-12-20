@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Model;
 
 class ScheduledTaskRun extends Model
 {
+    use UsesSiteDatabase;
+
     /** Giữ tối đa chừng này ký tự output — đủ để thấy bảng kết quả hoặc dòng lỗi, không phình DB. */
     public const OUTPUT_LIMIT = 5000;
 

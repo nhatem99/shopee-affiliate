@@ -11,6 +11,7 @@ use App\Services\FacebookEngageSettings;
 use App\Services\FacebookGroupRunnerSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -92,7 +93,7 @@ class FacebookEngageController extends Controller
     public function updateSettings(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'profile_id' => ['nullable', 'integer', 'exists:facebook_profiles,id'],
+            'profile_id' => ['nullable', 'integer', Rule::exists(FacebookProfile::class, 'id')],
             'max_per_day' => ['required', 'integer', 'min:1', 'max:300'],
             'gap_min' => ['required', 'integer', 'min:1', 'max:1440'],
             'gap_max' => ['required', 'integer', 'gte:gap_min', 'max:1440'],

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['facebook_group_deal_id', 'facebook_group_id', 'facebook_profile_id', 'status', 'queued_at', 'claim_key', 'claimed_at', 'finished_at', 'caption', 'buy_url', 'link_kind', 'short_link_id', 'error', 'review_state', 'reviewed_at', 'post_url', 'comment', 'comment_status', 'comment_attempts', 'comment_claimed_at', 'commented_at', 'comment_error'])]
 class FacebookGroupPost extends Model
 {
+    use UsesSiteDatabase;
+
     public const PENDING = 'pending';
 
     public const CLAIMED = 'claimed';

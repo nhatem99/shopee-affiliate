@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
 class BlockedIp extends Model
 {
+    use UsesSiteDatabase;
+
     protected $fillable = [
         'ip_address',
         'note',

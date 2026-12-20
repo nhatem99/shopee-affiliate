@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\Storage;
 #[Fillable(['conversation_id', 'sender_id', 'from_admin', 'body', 'image_path', 'order_id'])]
 class ChatMessage extends Model
 {
+    use UsesSiteDatabase;
+
     protected function casts(): array
     {
         return [

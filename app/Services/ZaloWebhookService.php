@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Jobs\SendZaloMessage;
 use App\Models\ZaloChat;
-use Illuminate\Support\Facades\DB;
+use App\Support\SiteDatabase;
 
 /**
  * Xử lý một update Zalo Bot đẩy về webhook (cùng dạng với một kết quả của getUpdates):
@@ -36,7 +36,7 @@ class ZaloWebhookService
 
         // Zalo gửi lại khi lần trước mình trả lời chậm. Unique(message_id) chặn ở DB nên hai
         // request trùng đến cùng lúc cũng chỉ một cái lọt qua.
-        $inserted = DB::table('zalo_webhook_messages')->insertOrIgnore([
+        $inserted = SiteDatabase::table('zalo_webhook_messages')->insertOrIgnore([
             'message_id' => $messageId,
             'chat_id' => $chatId,
             'event_name' => $event,

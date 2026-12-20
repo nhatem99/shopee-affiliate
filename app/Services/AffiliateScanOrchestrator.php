@@ -6,6 +6,7 @@ use App\Models\AffiliateLink;
 use App\Models\Commission;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Support\SiteDatabase;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Support\Facades\Http;
 
@@ -87,7 +88,9 @@ class AffiliateScanOrchestrator
             if ($cashback > 0) {
                 Commission::create([
                     'user_id' => $user->id,
-                    'affiliate_link_id' => $record->id,
+                    // Dùng chung DB với dealngon: link nằm ở DB riêng, còn commissions ở DB chung có
+                    // khoá ngoại sang affiliate_links CỦA DB CHUNG — ghi id link bên này là trỏ nhầm.
+                    'affiliate_link_id' => SiteDatabase::enabled() ? null : $record->id,
                     'amount' => $cashback,
                     'status' => 'pending',
                 ]);

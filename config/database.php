@@ -17,7 +17,13 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    // Dùng chung DB với dealngon (SHARED_DB=true): mặc định là DB chung "shared" bên dưới, còn
+    // DB_CONNECTION (DB riêng cũ) chỉ giữ dữ liệu riêng của trang — xem App\Support\SiteDatabase.
+    'default' => env('SHARED_DB', false) ? 'shared' : env('DB_CONNECTION', 'sqlite'),
+
+    // Kết nối của dữ liệu riêng trang (model có trait UsesSiteDatabase, session, cache, queue).
+    // null = chưa dùng chung DB, mọi thứ về kết nối mặc định như trước.
+    'site_connection' => env('SHARED_DB', false) ? env('DB_CONNECTION', 'sqlite') : null,
 
     /*
     |--------------------------------------------------------------------------
@@ -112,6 +118,30 @@ return [
             'prefix_indexes' => true,
             // 'encrypt' => env('DB_ENCRYPT', 'yes'),
             // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
+        ],
+
+        // DB chung của dealngon (VPS dealngon). Khai báo SHARED_DB_* trước rồi mới bật SHARED_DB:
+        // shared-db:check / shared-db:cutover cần kết nối này khi web còn chạy trên DB riêng.
+        // Tài khoản MySQL của tietkiemvi chỉ nên có SELECT/INSERT/UPDATE/DELETE — cấu trúc bảng
+        // chung do migration bên dealngon quyết, bên này không bao giờ được ALTER/DROP.
+        'shared' => [
+            'driver' => 'mysql',
+            'url' => env('SHARED_DB_URL'),
+            'host' => env('SHARED_DB_HOST', '127.0.0.1'),
+            'port' => env('SHARED_DB_PORT', '3306'),
+            'database' => env('SHARED_DB_DATABASE', 'laravel'),
+            'username' => env('SHARED_DB_USERNAME', 'root'),
+            'password' => env('SHARED_DB_PASSWORD', ''),
+            'unix_socket' => env('SHARED_DB_SOCKET', ''),
+            'charset' => env('DB_CHARSET', 'utf8mb4'),
+            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('SHARED_DB_SSL_CA'),
+            ]) : [],
         ],
 
     ],

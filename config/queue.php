@@ -37,7 +37,9 @@ return [
 
         'database' => [
             'driver' => 'database',
-            'connection' => env('DB_QUEUE_CONNECTION'),
+            // Dùng chung DB với dealngon: hàng đợi vẫn ở DB riêng — worker bên này mà bốc job của
+            // dealngon (class bên này không có) là job lỗi cả hai phía.
+            'connection' => env('DB_QUEUE_CONNECTION', env('SHARED_DB', false) ? env('DB_CONNECTION', 'sqlite') : null),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
             'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),

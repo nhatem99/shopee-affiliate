@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Model;
 
 class FacebookReelSlot extends Model
 {
+    use UsesSiteDatabase;
+
     protected $fillable = [
         'reel_id',
         'product_key',

@@ -3,11 +3,14 @@
 namespace App\Providers;
 
 use App\Listeners\ScheduledTaskRecorder;
+use App\Support\SiteDatabase;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -66,5 +69,23 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(ScheduledTaskStarting::class, [$recorder, 'starting']);
         Event::listen(ScheduledTaskFinished::class, [$recorder, 'finished']);
         Event::listen(ScheduledTaskFailed::class, [$recorder, 'failed']);
+
+        // Dùng chung DB với dealngon: kết nối mặc định là DB của dealngon, nên migrate / db:seed /
+        // db:wipe... không ghi --database sẽ chạy vào DB riêng của trang. Cấu trúc bảng chung do
+        // migration bên dealngon quyết; bên này mà migrate:fresh nhầm vào đó là mất sạch khách
+        // của cả hai trang. (Tài khoản MySQL của DB chung cũng không nên có quyền ALTER/DROP.)
+        Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+            if (! SiteDatabase::enabled() || $event->command === null) {
+                return;
+            }
+
+            if (! Str::startsWith($event->command, ['migrate', 'db:', 'schema:'])) {
+                return;
+            }
+
+            if (! $event->input->hasParameterOption('--database')) {
+                DB::setDefaultConnection(SiteDatabase::localName());
+            }
+        });
     }
 }

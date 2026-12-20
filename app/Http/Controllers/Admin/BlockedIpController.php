@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BlockedIp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,7 +23,7 @@ class BlockedIpController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'ip_address' => ['required', 'ip', 'unique:blocked_ips,ip_address'],
+            'ip_address' => ['required', 'ip', Rule::unique(BlockedIp::class, 'ip_address')],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 

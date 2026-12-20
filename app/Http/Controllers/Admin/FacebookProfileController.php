@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\FacebookProfile;
 use App\Services\FacebookGroupRunnerSettings;
+use App\Support\SiteDatabase;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Các page bot dùng để đăng nhóm (mục "Page đăng bài" ở /admin/fb-groups): thêm Trang, đổi thứ
@@ -83,7 +83,7 @@ class FacebookProfileController extends Controller
     {
         $data = $request->validate(['direction' => ['required', 'in:up,down']]);
 
-        DB::transaction(function () use ($facebookProfile, $data) {
+        SiteDatabase::transaction(function () use ($facebookProfile, $data) {
             // Đánh lại số 0, 1, 2... trước, để hai page trùng position cũng đổi chỗ được.
             $ordered = FacebookProfile::ordered()->lockForUpdate()->get()->values();
             $index = $ordered->search(fn (FacebookProfile $profile) => $profile->is($facebookProfile));
