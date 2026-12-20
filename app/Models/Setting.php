@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -10,6 +11,8 @@ use WeakMap;
 #[Fillable(['key', 'value'])]
 class Setting extends Model
 {
+    use UsesSiteDatabase;
+
     /** @var WeakMap<Request, array<string, mixed>>|null */
     private static ?WeakMap $loaded = null;
 

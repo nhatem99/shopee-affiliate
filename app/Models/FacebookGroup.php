@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['fb_group_key', 'name', 'url', 'enabled', 'source', 'disabled_reason', 'engage_enabled', 'engage_disabled_reason', 'last_seen_at', 'last_attempt_at', 'last_posted_at', 'last_checked_at', 'last_engaged_at'])]
 class FacebookGroup extends Model
 {
+    use UsesSiteDatabase;
+
     /**
      * Các trang của Facebook cũng nằm dưới /groups/ nhưng không phải một nhóm — bot cào trang
      * "Nhóm của bạn" sẽ gặp đủ loại link này lẫn với link nhóm thật.

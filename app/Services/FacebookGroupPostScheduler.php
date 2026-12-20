@@ -7,10 +7,10 @@ use App\Models\FacebookGroupDeal;
 use App\Models\FacebookGroupPost;
 use App\Models\FacebookProfile;
 use App\Models\ShortLink;
+use App\Support\SiteDatabase;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -258,7 +258,7 @@ class FacebookGroupPostScheduler
             ->distinct()
             ->pluck('facebook_group_id')
             ->flip();
-        $withProfile = DB::table('facebook_group_profile')
+        $withProfile = SiteDatabase::table('facebook_group_profile')
             ->join('facebook_profiles', 'facebook_profiles.id', '=', 'facebook_group_profile.facebook_profile_id')
             ->where('facebook_profiles.enabled', true)
             ->distinct()

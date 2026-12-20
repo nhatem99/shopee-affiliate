@@ -76,7 +76,8 @@ return [
     |
     */
 
-    'connection' => env('SESSION_CONNECTION'),
+    // Dùng chung DB với dealngon: session vẫn ở DB riêng của trang (App\Support\SiteDatabase).
+    'connection' => env('SESSION_CONNECTION', env('SHARED_DB', false) ? env('DB_CONNECTION', 'sqlite') : null),
 
     /*
     |--------------------------------------------------------------------------
@@ -130,9 +131,11 @@ return [
     |
     */
 
+    // Bật dùng chung DB thì đổi tên cookie: id khách trong DB chung khác id cũ, session cũ của
+    // khách id 5 mà còn đọc được là đăng nhập thẳng vào tài khoản của một người khác.
     'cookie' => env(
         'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
+        Str::slug((string) env('APP_NAME', 'laravel')).(env('SHARED_DB', false) ? '-shared' : '').'-session'
     ),
 
     /*

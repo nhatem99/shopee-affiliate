@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AffiliateLink;
 use App\Models\ShopeeOrder;
 use App\Models\User;
 use App\Services\CashbackService;
@@ -26,7 +27,6 @@ class UserController extends Controller
     public function index(Request $request): Response
     {
         $paginator = $this->filteredQuery($request)
-            ->withCount('affiliateLinks')
             // Tính bằng SQL thay vì gọi approvedCommissionTotal()/reservedWithdrawalTotal() trên
             // từng dòng: 20 user/trang x 2 quan hệ = 40 truy vấn thừa cho mỗi lần mở trang.
             ->withSum(['commissions as approved_commission_total' => fn (Builder $q) => $q->where('status', 'approved')], 'amount')
@@ -44,6 +44,14 @@ class UserController extends Controller
         $baseRate = $this->cashback->rate();
         $bonusRates = $this->tiers->bonusRatesFor($userIds);
 
+        // Đếm riêng chứ không withCount('affiliateLinks'): withCount là subquery chạy trên kết nối
+        // của users — dùng chung DB với dealngon thì nó đếm affiliate_links của DB chung, không
+        // phải link khách tạo ở trang này (nằm ở DB riêng).
+        $linkCounts = AffiliateLink::whereIn('user_id', $userIds)
+            ->groupBy('user_id')
+            ->selectRaw('user_id, COUNT(*) as links_count')
+            ->pluck('links_count', 'user_id');
+
         $pendingNetByUser = ShopeeOrder::whereIn('user_id', $userIds)
             ->where('status', 'pending')
             ->groupBy('user_id')
@@ -51,7 +59,7 @@ class UserController extends Controller
             ->pluck('net_total', 'user_id');
 
         $users = $paginator
-            ->through(function (User $u) use ($baseRate, $bonusRates, $pendingNetByUser) {
+            ->through(function (User $u) use ($baseRate, $bonusRates, $pendingNetByUser, $linkCounts) {
                 $rate = $baseRate > 0 ? min(100.0, $baseRate + (float) ($bonusRates[$u->id] ?? 0.0)) : 0.0;
                 $pendingNet = (float) ($pendingNetByUser[$u->id] ?? 0);
 
@@ -62,7 +70,7 @@ class UserController extends Controller
                     'phone' => $u->phone,
                     'sub_id' => $u->sub_id,
                     'role' => $u->role,
-                    'links_count' => $u->affiliate_links_count,
+                    'links_count' => (int) ($linkCounts[$u->id] ?? 0),
                     'approved_commission' => (float) $u->approved_commission_total,
                     'available_balance' => (float) $u->approved_commission_total - (float) $u->reserved_withdrawal_total,
                     'pending_estimate' => $rate > 0 ? round($pendingNet * $rate / 100, 2) : null,

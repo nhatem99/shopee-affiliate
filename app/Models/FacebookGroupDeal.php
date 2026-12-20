@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['shopee_url', 'canonical_url', 'source', 'product', 'images', 'with_product_image', 'caption', 'link_in_comment', 'fallback_buy_url', 'fallback_ytb_url', 'created_by'])]
 class FacebookGroupDeal extends Model
 {
+    use UsesSiteDatabase;
+
     /** Khớp mặc định của cột — model vừa tạo chưa đọc lại từ DB vẫn có đúng giá trị. */
     protected $attributes = [
         'with_product_image' => true,

@@ -41,9 +41,10 @@ return [
 
         'database' => [
             'driver' => 'database',
-            'connection' => env('DB_CACHE_CONNECTION'),
+            // Dùng chung DB với dealngon: cache vẫn ở DB riêng của trang.
+            'connection' => env('DB_CACHE_CONNECTION', env('SHARED_DB', false) ? env('DB_CONNECTION', 'sqlite') : null),
             'table' => env('DB_CACHE_TABLE', 'cache'),
-            'lock_connection' => env('DB_CACHE_LOCK_CONNECTION'),
+            'lock_connection' => env('DB_CACHE_LOCK_CONNECTION', env('SHARED_DB', false) ? env('DB_CONNECTION', 'sqlite') : null),
             'lock_table' => env('DB_CACHE_LOCK_TABLE'),
         ],
 
@@ -118,7 +119,9 @@ return [
     |
     */
 
-    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-cache-'),
+    // Bật dùng chung DB thì đổi tiền tố: cache cũ gắn theo id khách cũ (và id vai trò Spatie cũ)
+    // phải bị bỏ qua hết, không đọc nhầm sang người mang id đó trong DB chung.
+    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-cache-'.(env('SHARED_DB', false) ? 'shared-' : '')),
 
     /*
     |--------------------------------------------------------------------------

@@ -8,6 +8,7 @@ use App\Services\ZaloBotService;
 use App\Services\ZaloBotSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -86,7 +87,7 @@ class ZaloBotController extends Controller
         $data = $request->validate([
             'chat_ids' => ['present', 'array', 'max:20'],
             // Chỉ chọn được người đã nhắn cho bot — bot không gửi được cho ai khác.
-            'chat_ids.*' => ['string', 'exists:zalo_chats,chat_id'],
+            'chat_ids.*' => ['string', Rule::exists(ZaloChat::class, 'chat_id')],
         ]);
 
         $this->settings->saveAdminChatIds($data['chat_ids']);

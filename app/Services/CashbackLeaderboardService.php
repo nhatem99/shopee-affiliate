@@ -9,7 +9,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Bảng xếp hạng "ai được hoàn nhiều nhất tháng này" cho trang khách.
@@ -151,7 +150,7 @@ class CashbackLeaderboardService
                 //
                 // Avatar phải là hành động chủ động của khách (tải lên, gỡ xuống bất cứ lúc
                 // nào), không bao giờ tự lấy từ Google hay nơi nào khác.
-                'avatar' => $row->avatar_path ? Storage::disk('uploads')->url($row->avatar_path) : null,
+                'avatar' => User::avatarUrlFor($row->avatar_path),
                 'amount' => (float) $row->total,
                 'orders' => (int) $row->orders,
             ];

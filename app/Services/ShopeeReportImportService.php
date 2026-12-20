@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\LegacySubId;
+use App\Models\Setting;
 use App\Models\ShopeeOrder;
 use App\Models\User;
 use App\Notifications\NewOrderNotification;
+use App\Support\SiteDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -62,6 +65,16 @@ class ShopeeReportImportService
     private array $newOrders = [];
 
     /**
+     * sub_id cũ -> id tài khoản DB chung (shared-db:cutover ghi) và thời điểm chuyển. Rỗng/null
+     * khi chưa từng dùng chung DB — xem userFor().
+     *
+     * @var array<string, int>
+     */
+    private array $legacySubIds = [];
+
+    private ?Carbon $cutoverAt = null;
+
+    /**
      * Nguyên văn trạng thái Shopee => trạng thái chuẩn hoá.
      *
      * So khớp sau khi bỏ dấu và viết thường, nên "Đã huỷ" và "Đã hủy" (Shopee dùng lẫn cả hai)
@@ -91,6 +104,9 @@ class ShopeeReportImportService
             // Tra sub_id => user một lần cho cả file. Báo cáo vài nghìn dòng mà tra từng dòng là
             // vài nghìn truy vấn cho một tập user rất nhỏ.
             $users = User::whereNotNull('sub_id')->pluck('id', 'sub_id')->all();
+            $this->legacySubIds = LegacySubId::pluck('user_id', 'sub_id')->map(fn ($id) => (int) $id)->all();
+            $cutoverAt = Setting::get(SiteDatabase::CUTOVER_KEY);
+            $this->cutoverAt = $cutoverAt !== null ? Carbon::parse($cutoverAt) : null;
 
             // Cặp (khách, đơn) đã có từ trước, để biết dòng nào là đơn MỚI của khách đó. Tra một
             // lần thay vì mỗi dòng một truy vấn — cùng lý do với $users ở trên.
@@ -237,7 +253,8 @@ class ShopeeReportImportService
     private function save(array $row, array $users, array &$known, array &$summary): void
     {
         $subId = $this->extractUserSubId($row);
-        $userId = $subId !== null ? ($users[$subId] ?? null) : null;
+        $clickedAt = $this->time($row['clicked_at'] ?? '');
+        $userId = $this->userFor($subId, $clickedAt, $users);
 
         $summary[$userId !== null ? 'matched' : 'unmatched']++;
 
@@ -268,7 +285,7 @@ class ShopeeReportImportService
                 'user_id' => $userId,
                 'channel' => ($row['channel'] ?? '') !== '' ? $row['channel'] : null,
                 'content_type' => ($row['content_type'] ?? '') !== '' ? $row['content_type'] : null,
-                'clicked_at' => $this->time($row['clicked_at'] ?? ''),
+                'clicked_at' => $clickedAt,
                 'ordered_at' => $this->time($row['ordered_at'] ?? ''),
                 'completed_at' => $this->time($row['completed_at'] ?? ''),
             ],
@@ -309,6 +326,32 @@ class ShopeeReportImportService
             'net_total' => $this->money($row['net_commission'] ?? ''),
             'status' => $status,
         ];
+    }
+
+    /**
+     * Khách của một dòng báo cáo.
+     *
+     * Đã chuyển sang dùng chung DB với dealngon thì một sub_id có thể là mã CŨ của trang này
+     * (link tạo trước lúc chuyển — khách được gộp vào tài khoản dealngon cùng email đã đổi sang
+     * mã của tài khoản đó) hoặc mã HIỆN TẠI của một tài khoản DB chung. Phân xử theo giờ click:
+     * click trước lúc chuyển là link cũ, tra bảng mã cũ; từ lúc chuyển trở đi tra users. Dòng
+     * không có giờ click coi là cũ.
+     *
+     * @param  array<string, int>  $users  sub_id => id
+     */
+    private function userFor(?string $subId, ?Carbon $clickedAt, array $users): ?int
+    {
+        if ($subId === null) {
+            return null;
+        }
+
+        $legacy = $this->legacySubIds[$subId] ?? null;
+
+        if ($legacy !== null && ($this->cutoverAt === null || $clickedAt === null || $clickedAt->lt($this->cutoverAt))) {
+            return $legacy;
+        }
+
+        return $users[$subId] ?? null;
     }
 
     /**

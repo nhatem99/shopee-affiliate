@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\Storage;
 #[Fillable(['shopee_url', 'status', 'product', 'short_link_id', 'buy_url', 'caption', 'source_url', 'source_duration', 'trim_start', 'trim_end', 'overlay_top', 'overlay_bottom', 'output_duration', 'has_source', 'has_output', 'fb_video_id', 'permalink', 'error', 'claimed_at', 'posted_at'])]
 class FacebookVideo extends Model
 {
+    use UsesSiteDatabase;
+
     /** Chờ bot điện thoại mở Shopee lấy link video. */
     public const WAITING_BOT = 'waiting_bot';
 

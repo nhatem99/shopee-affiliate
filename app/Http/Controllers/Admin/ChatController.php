@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ChatConversation;
+use App\Models\User;
 use App\Services\ChatService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
@@ -84,8 +85,12 @@ class ChatController extends Controller
     {
         return ChatConversation::with(['user', 'latestMessage'])
             ->whereNotNull('last_message_at')
-            ->when($q, fn ($query) => $query->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$q}%")
-                ->orWhere('email', 'like', "%{$q}%")))
+            // Tra id khách trước rồi lọc, không whereHas('user'): whereHas là subquery chạy trên
+            // kết nối của chat — dùng chung DB với dealngon thì chat ở DB riêng còn users ở DB
+            // chung, subquery sẽ tìm trong bảng users cũ của DB riêng.
+            ->when($q, fn ($query) => $query->whereIn('user_id', User::where('name', 'like', "%{$q}%")
+                ->orWhere('email', 'like', "%{$q}%")
+                ->pluck('id')))
             ->orderByDesc('last_message_at')
             ->paginate(30)
             ->withQueryString()

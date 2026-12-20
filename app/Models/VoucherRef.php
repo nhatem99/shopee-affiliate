@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSiteDatabase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
 
 class VoucherRef extends Model
 {
-    use Prunable;
+    use Prunable, UsesSiteDatabase;
 
     protected $fillable = [
         'ref',

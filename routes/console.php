@@ -3,6 +3,7 @@
 use App\Models\Setting;
 use App\Models\VoucherRef;
 use App\Services\SchedulerService;
+use App\Support\SiteDatabase;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -36,8 +37,12 @@ Schedule::command('facebook:sync-reels')
 // Xét hạng thành viên theo tiền hoàn quý trước (xem MembershipTierService). Hạng chỉ ĐỔI khi
 // sang quý mới, nhưng lệnh chạy hàng ngày vì hoa hồng của quý trước còn về muộn theo từng đợt
 // nhập báo cáo — lý do đầy đủ nằm ở đầu lớp RefreshMembershipTiers.
+// Dùng chung DB với dealngon thì hạng nằm ở users chung và dealngon xét bằng đúng logic này
+// (MembershipTierService hai bên giống hệt) — chạy cả hai phía chỉ là hai tiến trình giành
+// nhau ghi cùng một cột.
 Schedule::command('tiers:refresh')
     ->dailyAt('00:20')
+    ->skip(fn () => SiteDatabase::enabled())
     ->withoutOverlapping()
     ->description('Xét hạng thành viên theo tiền hoàn quý trước')
     ->storeOutput();

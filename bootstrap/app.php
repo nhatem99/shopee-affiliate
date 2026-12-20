@@ -4,6 +4,7 @@ use App\Http\Controllers\ZaloWebhookController;
 use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\BlockIps;
 use App\Http\Middleware\EnsureCustomerAuthEnabled;
+use App\Http\Middleware\EnsureSharedDatabaseReady;
 use App\Http\Middleware\EnsureUserNotBanned;
 use App\Http\Middleware\GeoBlock;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -35,7 +36,11 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [
+        // Đứng TRƯỚC session/đăng nhập: chưa chạy shared-db:cutover thì chưa được đọc gì theo id
+        // khách — xem EnsureSharedDatabaseReady.
+        $middleware->web(prepend: [
+            EnsureSharedDatabaseReady::class,
+        ], append: [
             HandleInertiaRequests::class,
             EnsureUserNotBanned::class,
             BlockIps::class,

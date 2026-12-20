@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UsesSharedDatabase;
+use App\Support\SiteDatabase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,7 +29,7 @@ use Spatie\Permission\Traits\HasRoles;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    use HasFactory, HasRoles, Notifiable;
+    use HasFactory, HasRoles, Notifiable, UsesSharedDatabase;
 
     /**
      * Độ dài mã sub_id. Shopee chưa công bố giới hạn độ dài của ô Sub_id, nên giữ ngắn: đủ dài
@@ -44,6 +46,10 @@ class User extends Authenticatable
         static::creating(function (self $user): void {
             $user->sub_id ??= self::generateSubId();
         });
+
+        // Bảng riêng của trang (chat, link, đơn Shopee...) không còn khoá ngoại sang users — dùng
+        // chung DB với dealngon thì users ở DB khác. Việc cascade/nullOnDelete làm ở đây.
+        static::deleted(fn (self $user) => SiteDatabase::forgetUser((int) $user->id));
     }
 
     /**
@@ -138,7 +144,23 @@ class User extends Authenticatable
      */
     public function avatarUrl(): ?string
     {
-        return $this->avatar_path ? Storage::disk('uploads')->url($this->avatar_path) : null;
+        return self::avatarUrlFor($this->avatar_path);
+    }
+
+    /** Như avatarUrl(), cho chỗ chỉ có cột avatar_path (bảng vàng đọc thẳng bằng SQL). */
+    public static function avatarUrlFor(?string $path): ?string
+    {
+        if (! $path) {
+            return null;
+        }
+
+        // Dùng chung DB với dealngon: avatar_path chung nhưng file nằm trên đĩa của trang nơi khách
+        // tải ảnh lên. Ảnh tải ở dealngon không có ở đây — quay về chữ cái đầu thay vì ảnh vỡ.
+        if (SiteDatabase::enabled() && ! Storage::disk('uploads')->exists($path)) {
+            return null;
+        }
+
+        return Storage::disk('uploads')->url($path);
     }
 
     public function isBanned(): bool

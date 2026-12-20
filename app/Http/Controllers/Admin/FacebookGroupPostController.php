@@ -17,10 +17,10 @@ use App\Services\FacebookGroupPostScheduler;
 use App\Services\FacebookGroupRunnerSettings;
 use App\Services\FacebookPostImages;
 use App\Services\UrlValidationService;
+use App\Support\SiteDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -224,7 +224,7 @@ class FacebookGroupPostController extends Controller
             'images' => ['nullable', 'array', 'max:'.FacebookPostImages::MAX_PER_POST],
             'images.*' => ['string', 'distinct', $this->images->existsRule()],
             'group_ids' => ['required', 'array', 'min:1', 'max:500'],
-            'group_ids.*' => ['integer', Rule::exists('facebook_groups', 'id')->where('enabled', true)],
+            'group_ids.*' => ['integer', Rule::exists(FacebookGroup::class, 'id')->where('enabled', true)],
         ], [
             'group_ids.required' => 'Chọn ít nhất một nhóm.',
             'group_ids.*.exists' => 'Có nhóm đã bị tắt hoặc không còn — tải lại trang rồi chọn lại.',
@@ -255,7 +255,7 @@ class FacebookGroupPostController extends Controller
             return back()->withErrors(['group_ids' => 'Có nhóm chưa tới giờ đăng, đã có bài đang chờ hoặc chưa page nào vào — tải lại trang rồi chọn lại.']);
         }
 
-        DB::transaction(function () use ($data, $custom, $product, $withProductImage, $uploads, $groupIds, $request) {
+        SiteDatabase::transaction(function () use ($data, $custom, $product, $withProductImage, $uploads, $groupIds, $request) {
             $deal = FacebookGroupDeal::create([
                 'shopee_url' => $custom ? null : trim($data['shopee_url']),
                 'canonical_url' => $custom ? null : ($data['canonical_url'] ?? null),
