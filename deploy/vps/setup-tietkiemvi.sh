@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Cài tietkiemvi.com lên VPS dealngon (103.69.97.154), cạnh /var/www/zalobot. Chạy MỘT lần bằng root:
 #   nano /root/setup-tietkiemvi.sh   (dán nội dung file này)   →   bash /root/setup-tietkiemvi.sh
+# hoặc không hỏi gì (chạy từ xa):   ssh root@… 'CONFIRM=CHUYEN bash -s' < setup-tietkiemvi.sh
 # Chạy lại được: phần đã có thì bỏ qua. Xem CLAUDE.md, mục "Chạy chung VPS với dealngon".
+#
+# Không có terminal (bash -s): thiếu deploy key thì in khoá rồi thoát mã 3; bước chuyển chỉ chạy khi
+# CONFIRM=CHUYEN; khoá riêng cho GitHub Actions để lại ở /root/.ssh/tietkiemvi_actions (đặt vào secret
+# rồi shred -u).
 #
 # Làm: khoá đọc repo → clone → DB MySQL riêng "tietkiemvi" + 2 tài khoản MySQL (một cho DB riêng,
 # một chỉ SELECT/INSERT/UPDATE/DELETE trên DB dealngon) → .env (SHARED_DB=true) → composer/npm/migrate
@@ -37,13 +42,13 @@ case " $(hostname -I) " in
   *) die "Không phải VPS dealngon ($(hostname -I))." ;;
 esac
 [ "$(id -u)" = 0 ] || die "Chạy bằng root."
-[ -t 0 ] || die "Chạy bằng: bash /root/setup-tietkiemvi.sh (script cần hỏi vài chỗ)."
+INTERACTIVE=no
+[ -t 0 ] && INTERACTIVE=yes
 for cmd in git "$PHP" composer npm nginx mysql mysqldump supervisorctl openssl flock; do
   command -v "$cmd" >/dev/null || die "Thiếu $cmd."
 done
 [ -f "$DEALNGON_APP/.env" ] || die "Không thấy $DEALNGON_APP/.env."
-FPM_SOCK=$(sed -nE 's/^[[:space:]]*listen[[:space:]]*=[[:space:]]*([^[:space:]]+).*/\1/p' /etc/php/8.4/fpm/pool.d/www.conf | head -n 1)
-[ -S "$FPM_SOCK" ] || die "Không thấy socket PHP-FPM 8.4 ($FPM_SOCK)."
+command -v php-fpm8.4 >/dev/null || die "Thiếu php-fpm8.4."
 DEALNGON_DB=$(env_of "$DEALNGON_APP/.env" DB_DATABASE)
 [ -n "$DEALNGON_DB" ] || die "Không đọc được DB_DATABASE trong $DEALNGON_APP/.env."
 [ "$DEALNGON_DB" != "$DB_NAME" ] || die "DB của dealngon trùng tên $DB_NAME."
@@ -62,13 +67,15 @@ install -d -m 700 /root/.ssh
 [ -f /root/.ssh/tietkiemvi_repo ] || ssh-keygen -q -t ed25519 -N '' -C tietkiemvi-deploy-readonly -f /root/.ssh/tietkiemvi_repo
 # Khoá máy chủ GitHub (api.github.com/meta), ghim sẵn.
 echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > /root/.ssh/known_hosts_github
-export GIT_SSH_COMMAND="ssh -i /root/.ssh/tietkiemvi_repo -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts_github -o StrictHostKeyChecking=yes"
+# -F /dev/null: /root/.ssh/config của máy trỏ github.com sang khoá deploy của dealngon — trang này chỉ dùng khoá riêng.
+export GIT_SSH_COMMAND="ssh -F /dev/null -i /root/.ssh/tietkiemvi_repo -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts_github -o StrictHostKeyChecking=yes"
 until git ls-remote "$REPO" HEAD >/dev/null 2>&1; do
   echo "Thêm khoá dưới đây ở GitHub → nhatem99/shopee-affiliate → Settings → Deploy keys → Add deploy key"
   echo "(tên tuỳ ý, KHÔNG tích \"Allow write access\"):"
   echo
   cat /root/.ssh/tietkiemvi_repo.pub
   echo
+  [ "$INTERACTIVE" = yes ] || exit 3
   read -r -p "Thêm xong thì bấm Enter... " _
 done
 
@@ -150,21 +157,59 @@ PREVIEW=$($PHP artisan shared-db:cutover 2>&1) || { echo "$PREVIEW"; die "shared
 echo "$PREVIEW"
 if ! grep -q 'Đã chuyển sang DB chung lúc' <<<"$PREVIEW"; then
   grep -q 'trang mới' <<<"$PREVIEW" || die "DB riêng đã có khách — đây không phải lần cài mới."
-  read -r -p "Gõ CHUYEN để chạy thật (DB dealngon được backup trước): " ok
-  [ "$ok" = CHUYEN ] || die "Chưa chuyển. Chạy lại script khi sẵn sàng."
+  ok=${CONFIRM:-}
+  [ "$INTERACTIVE" = no ] || [ -n "$ok" ] || read -r -p "Gõ CHUYEN để chạy thật (DB dealngon được backup trước): " ok
+  [ "$ok" = CHUYEN ] || { echo "Chưa chuyển (cần CHUYEN). Chạy lại script khi sẵn sàng."; exit 4; }
   "${MYSQLDUMP_ROOT[@]}" --single-transaction --no-tablespaces "$DEALNGON_DB" | gzip > "$BACKUPS/dealngon-$(date +%Y%m%d-%H%M%S).sql.gz"
   ls -la "$BACKUPS" | tail -n 3
   $PHP artisan shared-db:cutover --apply
   chown -R www-data:www-data storage
 fi
 
-# ── 7. Nginx ───────────────────────────────────────────────────────────────────────────────
-say "7/9 Nginx cho $DOMAIN"
+# ── 7. PHP-FPM riêng + Nginx ───────────────────────────────────────────────────────────────
+say "7/9 PHP-FPM riêng và nginx cho $DOMAIN"
+# Pool riêng: cả máy chỉ có vài tiến trình PHP, trang này có request chờ nguồn lấy mã tới ~90 giây —
+# dùng chung pool thì vài khách ở đây đủ làm dealngon treo.
+POOL=/etc/php/8.4/fpm/pool.d/tietkiemvi.conf
+FPM_SOCK=/run/php/php8.4-fpm-tietkiemvi.sock
+if [ ! -f "$POOL" ]; then
+  cat > "$POOL" <<FPM
+[tietkiemvi]
+user = www-data
+group = www-data
+listen = $FPM_SOCK
+listen.owner = www-data
+listen.group = www-data
+pm = ondemand
+pm.max_children = 3
+pm.process_idle_timeout = 30s
+pm.max_requests = 500
+FPM
+  if ! php-fpm8.4 -t; then
+    rm -f "$POOL"
+    die "Cấu hình PHP-FPM lỗi — đã gỡ pool tietkiemvi, dealngon không bị ảnh hưởng."
+  fi
+  systemctl reload php8.4-fpm
+  sleep 2
+fi
+[ -S "$FPM_SOCK" ] || die "Không thấy socket PHP-FPM $FPM_SOCK."
+
+# Chứng chỉ tự ký dùng tạm tới khi certbot cấp bản thật: không có block 443 riêng thì https://$DOMAIN
+# rơi vào block 443 của dealngon và lộ chứng chỉ dealngon.top.
+SELF_CERT=/etc/ssl/certs/$DOMAIN-selfsigned.pem
+SELF_KEY=/etc/ssl/private/$DOMAIN-selfsigned.key
+[ -f "$SELF_CERT" ] || openssl req -x509 -nodes -newkey rsa:2048 -days 90 -subj "/CN=$DOMAIN" \
+  -keyout "$SELF_KEY" -out "$SELF_CERT" 2>/dev/null
+chmod 600 "$SELF_KEY"
+
 CONF=/etc/nginx/sites-available/$DOMAIN
 if [ ! -f "$CONF" ]; then
   cat > "$CONF" <<NGINX
 server {
     listen 80;
+    listen 443 ssl;
+    ssl_certificate $SELF_CERT;
+    ssl_certificate_key $SELF_KEY;
     server_name $DOMAIN www.$DOMAIN;
     root $APP/public;
     index index.php;
@@ -242,7 +287,10 @@ touch /root/.ssh/authorized_keys
 chmod 600 /root/.ssh/authorized_keys
 grep -qF "$PUB" /root/.ssh/authorized_keys \
   || echo "command=\"bash /root/update-tietkiemvi.sh < /dev/null\",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding $PUB" >> /root/.ssh/authorized_keys
-if [ -f /root/.ssh/tietkiemvi_actions ]; then
+if [ -f /root/.ssh/tietkiemvi_actions ] && [ "$INTERACTIVE" = no ]; then
+  echo "Khoá riêng cho GitHub Actions ở /root/.ssh/tietkiemvi_actions — đặt vào secret VPS_SSH_KEY"
+  echo "(VPS_HOST=$VPS_IP, VPS_USER=root) rồi: shred -u /root/.ssh/tietkiemvi_actions"
+elif [ -f /root/.ssh/tietkiemvi_actions ]; then
   echo "Ở GitHub → nhatem99/shopee-affiliate → Settings → Secrets and variables → Actions, sửa 3 secret:"
   echo "  VPS_HOST    = $VPS_IP"
   echo "  VPS_USER    = root"

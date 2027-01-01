@@ -237,7 +237,8 @@ class MembershipTierTest extends TestCase
     public function test_trang_tai_khoan_hien_tien_do_len_hang(): void
     {
         $this->setTier('dong');
-        $this->credit(300000, CarbonImmutable::now()->subDay());
+        // Đầu quý chứ không phải "hôm qua": ngày đầu quý thì hôm qua thuộc quý trước, tiến độ = 0.
+        $this->credit(300000, CarbonImmutable::now()->startOfQuarter());
 
         $this->actingAs($this->user->fresh())->get('/profile')
             ->assertOk()

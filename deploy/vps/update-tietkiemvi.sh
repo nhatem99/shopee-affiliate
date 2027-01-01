@@ -14,7 +14,8 @@ flock -w 600 9
 
 APP=/var/www/tietkiemvi.com
 PHP=php8.4
-export GIT_SSH_COMMAND="ssh -i /root/.ssh/tietkiemvi_repo -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts_github -o StrictHostKeyChecking=yes"
+# -F /dev/null: /root/.ssh/config của máy trỏ github.com sang khoá deploy của dealngon — trang này chỉ dùng khoá riêng.
+export GIT_SSH_COMMAND="ssh -F /dev/null -i /root/.ssh/tietkiemvi_repo -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts_github -o StrictHostKeyChecking=yes"
 export COMPOSER_ALLOW_SUPERUSER=1
 git() { command git -c safe.directory="$APP" "$@"; }
 
