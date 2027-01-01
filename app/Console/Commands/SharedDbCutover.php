@@ -67,7 +67,9 @@ class SharedDbCutover extends Command
 
         if (! $this->option('apply')) {
             $this->newLine();
-            $this->info('Xem trước xong, chưa đổi gì. Bật bảo trì rồi chạy lại với --apply.');
+            $this->info($plan['fresh']
+                ? 'Xem trước xong, chưa đổi gì. Chạy lại với --apply.'
+                : 'Xem trước xong, chưa đổi gì. Bật bảo trì rồi chạy lại với --apply.');
 
             return self::SUCCESS;
         }
